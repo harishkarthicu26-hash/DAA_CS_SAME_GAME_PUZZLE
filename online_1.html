@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Same Game — Online Lab v1 (Brute Force & Backtracking)</title>
+  <style>
+    :root {
+      --bg: #0c111d; --surface: #121a2b; --surface-2: #18233a; --border: #33476b;
+      --ink: #eef2ff; --muted: #9fb0cc; --teal: #12b886; --coral: #ff6b4a; --amber: #fab005;
+      --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+      --sans: system-ui, -apple-system, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: var(--sans); background: var(--bg); color: var(--ink); padding: 20px; line-height: 1.5; }
+    .wrap { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+    header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 14px 18px; background: var(--surface); border: 2px solid var(--border); border-radius: 14px; }
+    .pill { font-family: var(--mono); font-size: 12px; font-weight: 700; padding: 5px 12px; border-radius: 999px; border: 2px solid var(--teal); color: var(--teal); background: rgba(18,184,134,0.12); }
+    .card { background: var(--surface); border: 2px solid var(--border); border-radius: 16px; padding: 18px; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+    button, select, input {
+      font-family: var(--mono); font-size: 12.5px; font-weight: 700; padding: 8px 13px;
+      border-radius: 9px; border: 2px solid var(--border); background: var(--surface-2); color: var(--ink); cursor: pointer;
+    }
+    button.primary { background: var(--teal); color: #051b14; border-color: var(--teal); }
+    button.coral { background: var(--coral); color: #fff; border-color: var(--coral); }
+    button.active { background: var(--amber); color: #111; border-color: var(--amber); }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .grid-wrap { display: grid; grid-template-columns: 320px 1fr; gap: 16px; }
+    @media (max-width: 820px) { .grid-wrap { grid-template-columns: 1fr; } }
+    #board { display: grid; gap: 5px; width: fit-content; padding: 10px; background: #070b14; border-radius: 12px; border: 2px solid var(--border); }
+    .tile { width: 42px; height: 42px; border-radius: 8px; border: 2px solid #0b101b; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 12.5px; margin-top: 12px; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { background: var(--surface-2); color: var(--muted); }
+    svg { width: 100%; height: auto; display: block; background: #090e19; border: 2px solid var(--border); border-radius: 12px; }
+    .meta { font-family: var(--mono); font-size: 12px; color: var(--muted); margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1 style="font-size:20px;">Same Game — Online Lab v1 (BF &amp; BT)</h1>
+        <div class="meta">Member 3 milestone: Brute Force, Pruned Backtracking, State-Space Trees &amp; Clear Benchmark</div>
+      </div>
+      <span class="pill" id="statusPill">CONNECTING...</span>
+    </header>
+
+    <div class="card">
+      <div class="row">
+        <label>Seed: <input id="seedInput" type="number" value="42" style="width:90px;" /></label>
+        <button id="btnLoadSeed" class="primary">Load Seed</button>
+        <select id="algoSelect">
+          <option value="bf">Brute Force (Exhaustive)</option>
+          <option value="bt" selected>Backtracking (Canonical Symmetry Pruning)</option>
+        </select>
+        <button id="btnSolve" class="coral">Run Solver (Python)</button>
+        <span class="meta" id="solveOut" style="margin-top:0;"></span>
+      </div>
+      <div class="grid-wrap">
+        <div><div id="board"></div><div class="meta" id="boardMeta"></div></div>
+        <div>
+          <div class="tabs" style="margin-bottom:12px;">
+            <button class="tab-btn active" data-tab="tree">B: BF &amp; BT Trees</button>
+            <button class="tab-btn" data-tab="clear">D: BF vs BT Clear Benchmark</button>
+          </div>
+          <div id="tab-tree" class="panel active">
+            <div class="row">
+              <select id="treeMode">
+                <option value="bf-clear">Brute Force Tree — Clear Board</option>
+                <option value="bt-clear" selected>Backtracking Tree — Clear Board (Singleton Cuts)</option>
+                <option value="bf-score">Brute Force Tree — Max Score</option>
+                <option value="bt-score">Backtracking Tree — Max Score (Symmetry Cuts)</option>
+              </select>
+              <button id="btnLoadTree" class="primary">Build Tree</button>
+            </div>
+            <svg id="treeSvg" viewBox="0 0 700 340"></svg>
+            <div class="meta" id="treeMeta"></div>
+          </div>
+          <div id="tab-clear" class="panel">
+            <div class="row">
+              <button id="btnRunClear" class="coral">Run BF vs BT Clear Benchmark</button>
+              <span class="meta" id="clearMeta" style="margin-top:0;"></span>
+            </div>
+            <table>
+              <thead><tr><th>Board</th><th>N</th><th>Clearable</th><th>BF Nodes</th><th>BT Nodes</th><th>BT Pruned</th><th>BF ms</th><th>BT ms</th><th>Reduction</th></tr></thead>
+              <tbody id="clearBody"><tr><td colspan="9">Click Run BF vs BT Clear Benchmark.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API = 'http://127.0.0.1:8000';
+    const COLORS = ['#e63956', '#0ca678', '#f59f00', '#3b5bdb', '#9c36b5'];
+    let board = [], seed = 42;
+    const $ = id => document.getElementById(id);
+
+    async function callPy(action, payload = {}) {
+      const res = await fetch(`${API}/api/${action}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error(await res.text());
+      return res.json();
+    }
+
+    function renderBoard(b) {
+      board = b;
+      const el = $('board');
+      el.style.gridTemplateColumns = `repeat(${b[0].length}, 42px)`;
+      el.innerHTML = b.flat().map(v => v === -1
+        ? '<div class="tile" style="background:transparent;border-style:dashed;border-color:#33476b;"></div>'
+        : `<div class="tile" style="background:${COLORS[v]};"></div>`).join('');
+    }
+
+    async function loadSeed() {
+      seed = parseInt($('seedInput').value, 10) || 42;
+      const d = await callPy('generate', { rows: 3, cols: 4, colors: 3, seed, penalty: 2 });
+      renderBoard(d.board);
+      $('boardMeta').textContent = `3×4 · Seed ${seed} · ${d.remaining_tiles} tiles · Singletons: ${d.has_singleton ? 'YES' : 'No'}`;
+    }
+
+    async function loadTree() {
+      seed = parseInt($('seedInput').value, 10) || 42;
+      const mode = $('treeMode').value;
+      const t = await callPy('tree', { mode, seed, penalty: 2 });
+      const kids = t.nodes.map(() => []), pos = [];
+      t.nodes.forEach(n => n.parent !== null && kids[n.parent].push(n.id));
+      let leaf = 0;
+      const place = (i, d) => {
+        kids[i].forEach(k => place(k, d + 1));
+        pos[i] = { x: kids[i].length ? (pos[kids[i][0]].x + pos[kids[i][kids[i].length - 1]].x) / 2 : 55 + leaf++ * 95, y: 36 + d * 78 };
+      };
+      place(0, 0);
+      const W = Math.max(700, leaf * 95 + 20);
+      $('treeSvg').setAttribute('viewBox', `0 0 ${W} 340`);
+      let out = '';
+      t.nodes.forEach(n => {
+        if (n.parent === null) return;
+        const p = pos[n.parent], c = pos[n.id];
+        const stroke = n.state === 'pruned' ? '#fab005' : n.state === 'best' ? '#12b886' : '#64748b';
+        out += `<line x1="${p.x}" y1="${p.y + 15}" x2="${c.x}" y2="${c.y - 15}" stroke="${stroke}" stroke-width="2" ${n.state === 'pruned' ? 'stroke-dasharray="4 3"' : ''}/>`;
+      });
+      t.nodes.forEach(n => {
+        const c = pos[n.id];
+        const fill = n.state === 'best' ? '#12b886' : n.state === 'pruned' ? '#3a2d0f' : n.state === 'dead' ? '#3b1d22' : '#18233a';
+        const stroke = n.state === 'best' ? '#38d9a9' : n.state === 'pruned' ? '#fab005' : n.state === 'dead' ? '#ff6b4a' : '#4c6ef5';
+        const tc = n.state === 'best' ? '#051b14' : '#eef2ff';
+        out += `<rect x="${c.x - 32}" y="${c.y - 15}" width="64" height="30" rx="7" fill="${fill}" stroke="${stroke}" stroke-width="2"/>`;
+        out += `<text x="${c.x}" y="${c.y + 4}" text-anchor="middle" fill="${tc}" font-family="monospace" font-size="11" font-weight="700">N${n.id} sc=${n.sc}</text>`;
+      });
+      $('treeSvg').innerHTML = out;
+      const pruned = t.nodes.filter(n => n.state === 'pruned').length;
+      $('treeMeta').textContent = `Mode: ${mode} · Seed: ${t.seed} · Nodes: ${t.nodes.length} · Pruned: ${pruned}`;
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      $('tab-' + btn.dataset.tab).classList.add('active');
+    }));
+
+    $('btnLoadSeed').onclick = () => loadSeed().then(loadTree).catch(e => alert(e.message));
+    $('btnLoadTree').onclick = () => loadTree().catch(e => alert(e.message));
+    $('btnSolve').onclick = async () => {
+      const res = await callPy('solve', { board, algo: $('algoSelect').value, penalty: 2 });
+      $('solveOut').textContent = `${res.name}: Score=${res.score}, Nodes=${res.nodes}, Pruned=${res.pruned}, Time=${res.time_ms} ms`;
+    };
+    $('btnRunClear').onclick = async () => {
+      $('clearMeta').textContent = 'Running...';
+      const d = await callPy('clear-bench', { seed: parseInt($('seedInput').value, 10) || 42, repeats: 3 });
+      $('clearBody').innerHTML = d.rows.map(r => `<tr><td>${r.board}</td><td>${r.n}</td><td>${r.clearable}</td><td>${r.bfNodes}</td><td>${r.btNodes}</td><td>${r.btPruned}</td><td>${r.bfMs}</td><td>${r.btMs}</td><td>${r.reduction}</td></tr>`).join('');
+      $('clearMeta').textContent = `Done in ${d.total_ms} ms (Seed ${d.seed})`;
+    };
+
+    (async () => {
+      try {
+        const h = await fetch(`${API}/api/health`).then(r => r.json());
+        $('statusPill').textContent = `ONLINE · ${h.python_version.toUpperCase()}`;
+        await loadSeed();
+        await loadTree();
+      } catch {
+        $('statusPill').textContent = 'OFFLINE';
+        $('statusPill').style.color = '#ff6b4a';
+        $('statusPill').style.borderColor = '#ff6b4a';
+      }
+    })();
+  </script>
+</body>
+</html>
